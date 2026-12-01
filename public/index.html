@@ -1964,6 +1964,37 @@ select.field { appearance: auto; }
   }
 
   // Other people may be submitting too: refresh every 30s while the tab is visible and nothing is being submitted.
+  // Live PO list: a PO pushed from the portal shows up by itself in PO Entry / PO Summary Report (every 4 s while the
+  // page is open and visible, and straight away when you come back to this browser tab). Nothing is redrawn unless the list changed.
+  let liveBusy = false;
+  async function livePo() {
+    if (!state.auth || document.hidden || liveBusy || (view !== 'po' && view !== 'poreport')) return;
+    liveBusy = true;
+    try {
+      if (view === 'po') {
+        if (!P.rows) return;
+        const j = await poApi('/api/po?view=list');
+        if (view !== 'po' || JSON.stringify(j.rows) === JSON.stringify(P.rows)) return;
+        const old = new Set(P.rows.map((r) => r.id)), fresh = j.rows.filter((r) => !old.has(r.id));
+        const q = document.activeElement && document.activeElement.id === 'poQ';
+        P.rows = j.rows; P.cats = j.categories; renderPo();
+        if (q) { const n = $('poQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
+        if (fresh.length) toast(fresh.length === 1 ? `New PO received: ${fresh[0].poNo}` : `${fresh.length} new POs received`);
+      } else {
+        const d0 = R.data; if (!d0) return;
+        const b = $('rSave'); if (b && b.disabled) return;                       // never redraw while saving
+        const j = await poApi('/api/po?view=pending');
+        if (view !== 'poreport' || R.data !== d0 || JSON.stringify(j.rows) === JSON.stringify(d0.rows)) return;
+        const old = new Set(d0.rows.map((r) => r.id)), fresh = j.rows.filter((r) => !old.has(r.id));
+        const keep = new Set(j.rows.map((r) => r.id).filter((i) => R.sel.has(i) || !old.has(i)));   // your ticks stay; new POs come ticked
+        R.data = j; R.sel = keep; renderRpt();
+        if (fresh.length) toast(fresh.length === 1 ? `New PO received: ${fresh[0].poNo}` : `${fresh.length} new POs received`);
+      }
+    } catch { /* ignore: next tick retries (sign-out is handled by poApi) */ } finally { liveBusy = false; }
+  }
+  setInterval(livePo, 4000);
+  document.addEventListener('visibilitychange', livePo);
+  window.addEventListener('focus', livePo);
   setInterval(() => { if (state.auth && view === 'dashboard' && !document.hidden && $('submit').textContent !== 'Submitting…') load(state.view); }, 30000);
   document.addEventListener('visibilitychange', () => { if (state.auth && view === 'dashboard' && !document.hidden && state.data) load(state.view); });
 

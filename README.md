@@ -99,6 +99,8 @@ If the popup says a field was "not found", the portal page layout differs from w
 Editing a saved entry's value in Record Adjustments updates the PO amount; deleting it also removes the PO from the saved report (and the report disappears if it ends up with no POs), so it can be pushed again.
 New tables are created automatically on the first request after deploy (db/setup.sql also contains them).
 
+**Live list**: while PO Entry or PO Summary Report is open, a newly pushed PO appears by itself within about 4 seconds (and immediately when you switch back to the DOMS browser tab), with a small "New PO received" note. Your ticks and search text are kept.
+
 ## Deploy (once)
 
 1. **Neon** – create a project. Choose region **AWS Asia Pacific (Singapore)** (matches `vercel.json` region `sin1`).
