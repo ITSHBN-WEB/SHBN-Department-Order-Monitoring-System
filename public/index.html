@@ -1399,7 +1399,7 @@ select.field { appearance: auto; }
         <div class="alist-head"><strong>${list.length} saved report${list.length === 1 ? '' : 's'}${S.q.trim() ? ' matching your search (all dates)' : ''}</strong><span class="hint">Total RM ${f2.format(list.reduce((t, r) => t + r.total, 0))}</span></div>
         <div class="poscroll"><table class="potable">
           <thead><tr><th>Saved</th><th>Report</th><th>Status</th><th>Cycle</th><th class="num">POs</th><th class="num">Total (RM)</th><th></th></tr></thead>
-          <tbody>${list.length ? list.map((r) => `<tr><td>${dt(r.ts)}</td><td><b>${esc(repLabel(r.report))}</b>${hitsHtml(r)}</td><td>${r.printedAt ? `<span class="pill print">PRINTED</span><div class="sub2">${dt(r.printedAt)}${r.printCount > 1 ? ' · ' + r.printCount + ' times' : ''}</div>` : '<span class="pill noprint">NOT PRINTED</span>'}</td><td>${cycleName(r.cycle)}</td><td class="num">${r.count}</td><td class="num"><b>${f2.format(r.total)}</b></td><td class="num" style="white-space:nowrap"><button type="button" class="mini" data-print="${r.id}">Print</button> <button type="button" class="mini" data-edit="${r.id}">Edit</button> <button type="button" class="mini danger" data-delrep="${r.id}">Delete</button></td></tr>`).join('') : `<tr><td colspan="7" style="color:var(--muted);padding:22px">${S.q.trim() ? 'No saved report has a PO or brand matching your search.' : 'No saved reports in this period.'}</td></tr>`}</tbody>
+          <tbody>${list.length ? list.map((r) => `<tr><td>${dt(r.ts)}</td><td><b>${esc(repLabel(r.report))}</b>${hitsHtml(r)}</td><td>${r.printedAt ? `<span class="pill print">PRINTED</span><div class="sub2">${dt(r.printedAt)}${r.printCount > 1 ? ' · ' + r.printCount + ' times' : ''}</div>` : '<span class="pill noprint">NOT PRINTED</span>'}</td><td>${cycleName(r.cycle)}</td><td class="num">${r.count}</td><td class="num"><b>${f2.format(r.total)}</b></td><td class="num" style="white-space:nowrap"><button type="button" class="mini" data-print="${r.id}">Print</button> <button type="button" class="mini" data-edit="${r.id}">Edit</button></td></tr>`).join('') : `<tr><td colspan="7" style="color:var(--muted);padding:22px">${S.q.trim() ? 'No saved report has a PO or brand matching your search.' : 'No saved reports in this period.'}</td></tr>`}</tbody>
         </table></div>
       </section>
       `;
@@ -1421,7 +1421,6 @@ select.field { appearance: auto; }
       S.edit = { id, rows: d.rows.filter((x) => x.reportId === id).map((x) => ({ id: x.id, poNo: x.poNo, supplier: x.supplier, pcId: x.pcId, brand: x.brand, remark: x.remark, dateVerified: x.dateVerified || '', dateReceived: x.dateReceived || '', amount: f2.format(x.amount), remove: false })) };
       S.slide = 'fwd'; renderSub(); window.scrollTo(0, 0);
     }));
-    subEl.querySelectorAll('[data-delrep]').forEach((b) => (b.onclick = () => deleteReport(Number(b.dataset.delrep))));
   }
   function renderEdit(d) {
     subEl.innerHTML = `<div class="top rpt-top"><div><h1>Edit saved report</h1><div class="sub">Submitted Summary Report · ${esc(state.auth.code)}</div></div></div>${editorHtml(d)}`;
