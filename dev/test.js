@@ -416,7 +416,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.deepEqual([rtd.cat, rtd.report, rtd.attn, bev.cat, bev.report, bev.attn], ['BEVERAGES', 'FROZEN/RTD', 'MR SALLEH', 'BEVERAGES', 'FOOD', 'MS LIZA']);   // beverages counts once, prints on two reports
 
   // only 1008-SHBN may use it (test run)
-  for (const code of ['1015-SHPL', '1007-SHPP', CA]) assert.equal((await call(po, { as: code })).code, 403, code);
+  assert.equal((await call(po, { as: CA })).code, 403);            // Central Admin has no POs of its own
   assert.equal((await call(po, { as: null })).code, 401);
   r = await call(po);
   assert.deepEqual([r.code, r.body.devices, r.body.rows.length], [200, [], 0]);
@@ -427,7 +427,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.ok(token.length >= 30);
   assert.equal((await sql`select count(*)::int n from push_devices where token_hash = ${token}`)[0].n, 0);   // only a hash is stored
   assert.deepEqual((await call(po)).body.devices.map((x) => x.name), ['SHBN1']);
-  assert.equal((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'token' } })).code, 403);
+  assert.equal((await call(po, { method: 'POST', as: CA, body: { action: 'token' } })).code, 403);
 
   // the popup's pre-check: bad / missing token is refused, CORS lets the portal page read the answer, no cookie needed
   const push = (b, method = 'POST') => call(poPush, { method, as: null, body: typeof b === 'string' ? b : JSON.stringify(b) });
@@ -489,7 +489,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   r = await call(po, { query: { view: 'pending' } });
   assert.deepEqual([r.body.outlet, r.body.reports.map((x) => [x.code, x.title, x.attn])], ['SEGSHBN', [['FOOD', 'FOOD DEPT', 'MS LIZA'], ['FROZEN/RTD', 'FROZEN/RTD DEPT', 'MR SALLEH'], ['NONFOOD', 'NONFOOD DEPT', 'MS MARLIN']]]);
   assert.deepEqual(r.body.rows.map((x) => [x.category, x.report, x.poNo]), [['BEVERAGES', 'FOOD', 'HQ01964261'], ['READY TO DRINKS', 'FROZEN/RTD', 'HQ01962198'], ['PET FOOD', 'NONFOOD', 'HQ01970000'], ['PET FOOD', 'NONFOOD', 'HQ01970001']]);
-  assert.equal((await call(po, { as: '1015-SHPL', query: { view: 'pending' } })).code, 403);
+  assert.equal((await call(po, { as: CA, query: { view: 'pending' } })).code, 403);
   const idOf = Object.fromEntries(r.body.rows.map((x) => [x.poNo, x.id]));
 
   // edit a pending PO (any category, every field except PO No)
@@ -498,7 +498,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await pedit({ supplier: '' })).code, 400);
   assert.equal((await pedit({ amount: 'abc' })).code, 400);
   assert.equal((await pedit({ poCategoryId: 99999 })).code, 400);
-  assert.equal((await pedit({}, '1015-SHPL')).code, 403);
+  assert.equal((await pedit({}, CA)).code, 403);
   assert.equal((await pedit({ supplier: 'new supplier', poCategoryId: pet.id, brand: 'x', remark: '', amount: '1,300.50', dateVerified: '', dateReceived: '2026-12-01' })).code, 200);
   r = (await call(po)).body;
   assert.equal(r.categories.length, 32);
@@ -512,7 +512,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await submit({ report: 'NOPE', ids: [idOf.HQ01964261] })).code, 400);
   assert.equal((await submit({ report: 'FOOD', ids: [] })).code, 400);
   assert.equal((await submit({ report: 'FOOD', ids: [idOf.HQ01962198] })).code, 409);     // a FROZEN/RTD PO cannot be saved into the FOOD report
-  assert.equal((await submit({ report: 'FOOD', ids: [idOf.HQ01964261] }, '1015-SHPL')).code, 403);
+  assert.equal((await submit({ report: 'FOOD', ids: [idOf.HQ01964261] }, CA)).code, 403);
   assert.equal(await bevRecv(), before);
 
   // Save entry for FROZEN/RTD (one PO) + NONFOOD (only one of two ticked): the budget changes only now
@@ -542,7 +542,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await dis(idOf.HQ01962198)).code, 409);
   assert.equal((await dis(idOf.HQ01970001)).code, 200);
   assert.equal((await push({ k: token, po: { po_no: 'HQ01970001', supplier: 'X SDN BHD', amount: 510, date_verified: '2026-11-19' }, poCategoryId: pet.id })).code, 201);
-  assert.equal((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'discard', id: idOf.HQ01964261 } })).code, 403);
+  assert.equal((await call(po, { method: 'POST', as: CA, body: { action: 'discard', id: idOf.HQ01964261 } })).code, 403);
 
   // Submitted Summary Report: saved reports by date range and by report; PO list statuses
   r = await call(po, { query: { view: 'submitted' } });
@@ -550,7 +550,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.deepEqual(r.body.rows.map((x) => [x.reportId === r.body.saved[0].id, x.poNo]).sort().map((x) => x[1]), ['HQ01962198', 'HQ01970000']);
   assert.equal(r.body.from, r.body.today.slice(0, 8) + '01');                              // default range starts on the 1st of the month
   assert.equal((await call(po, { query: { view: 'submitted', from: '2020-01-01', to: '2020-01-02' } })).body.saved.length, 0);
-  assert.equal((await call(po, { as: '1015-SHPL', query: { view: 'submitted' } })).code, 403);
+  assert.equal((await call(po, { as: CA, query: { view: 'submitted' } })).code, 403);
   r = await call(po);
   assert.deepEqual(r.body.rows.map((x) => [x.poNo, x.reportId]), [['HQ01970001', null], ['HQ01964261', null]]);   // PO Entry shows pending POs only; saved ones are in the reports
 
@@ -573,7 +573,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   r = (await call(po, { query: { view: 'submitted' } })).body;
   const frz = r.saved.find((x) => x.report === 'FROZEN/RTD');
   assert.deepEqual([frz.printedAt, frz.printCount], [null, 0]);
-  assert.equal((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'report_printed', reportId: frz.id } })).code, 403);
+  assert.equal((await call(po, { method: 'POST', as: CA, body: { action: 'report_printed', reportId: frz.id } })).code, 403);
   assert.equal((await call(po, { method: 'POST', body: { action: 'report_printed', reportId: 99999 } })).code, 404);
   r = await call(po, { method: 'POST', body: { action: 'report_printed', reportId: frz.id } });
   assert.deepEqual([r.code, r.body.printCount, r.body.printedAt > 0], [200, 1, true]);
@@ -592,7 +592,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.deepEqual((await srch('1962198')).saved.map((x) => x.id), [frz.id]);                      // part of the PO No
   assert.equal((await srch('zzz-nothing')).saved.length, 0);
   assert.equal((await srch("%' or 1=1 --")).saved.length, 0);                                       // plain text only
-  assert.equal((await call(po, { as: '1015-SHPL', query: { view: 'submitted', q: 'hq' } })).code, 403);
+  assert.equal((await call(po, { as: CA, query: { view: 'submitted', q: 'hq' } })).code, 403);
 
   // the saved NONFOOD report lost its only PO to Central Admin, so it disappears from Submitted Summary Report; FROZEN/RTD shows the edited amount
   r = await call(po, { query: { view: 'submitted' } });
@@ -618,7 +618,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await save({ updates: [upd(pBev, { poCategoryId: pet.id })] })).code, 400);          // NONFOOD category on a FOOD report
   assert.equal((await save({ updates: [upd(pBev, { amount: 0 })] })).code, 400);
   assert.equal((await save({ updates: [upd(pBev, { supplier: ' ' })] })).code, 400);
-  assert.equal((await save({ updates: [upd(pBev, {})] }, '1015-SHPL')).code, 403);
+  assert.equal((await save({ updates: [upd(pBev, {})] }, CA)).code, 403);
   assert.equal((await call(po, { method: 'POST', body: { action: 'report_save', reportId: 99999, updates: [] } })).code, 404);
   r = await save({ updates: [upd(pBev, { poCategoryId: rice.id, amount: '1,500.50', brand: 'new brand', supplier: 'Edited Supplier', dateVerified: '2026-11-01', remark: 'fixed' }), upd(pRice, {})], deletes: [] });
   assert.deepEqual([r.code, r.body.updated, r.body.deleted], [200, 2, 0]);
@@ -634,7 +634,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal(await riceRecv(), rice0 + 1500.5);
   assert.equal((await sql`select count(*)::int n from purchase_orders where po_no = 'HQ01980001'`)[0].n, 0);
   // delete the whole report: report, POs and budget values all disappear; the PO numbers can be pushed again
-  assert.equal((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'report_delete', reportId: rid } })).code, 403);
+  assert.equal((await call(po, { method: 'POST', as: CA, body: { action: 'report_delete', reportId: rid } })).code, 403);
   r = await call(po, { method: 'POST', body: { action: 'report_delete', reportId: rid } });
   assert.deepEqual([r.code, r.body.removed], [200, 1]);
   assert.equal(await riceRecv(), rice0);
@@ -668,7 +668,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await ren(id2, '  counter   pc ')).body.name, 'COUNTER PC');
   assert.equal((await ren(id3, 'counter pc')).code, 409);
   assert.equal((await ren(id3, '   ')).code, 400);
-  assert.equal((await ren(id2, 'x', '1015-SHPL')).code, 403);
+  assert.equal((await ren(id2, 'x', CA)).code, 403);
   assert.equal((await ren(99999, 'x')).code, 404);
   assert.equal((await check('HQ09999999', t2)).code, 200);                                // renaming does not touch the token
   // removing one computer stops only its bookmark
@@ -676,7 +676,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await check('HQ09999999', t2)).code, 401);
   assert.equal((await check('HQ09999999', t1)).code, 200);
   assert.equal((await call(po, { method: 'POST', body: { action: 'device_delete', id: id2 } })).code, 404);
-  assert.equal((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'device_delete', id: id3 } })).code, 403);
+  assert.equal((await call(po, { method: 'POST', as: CA, body: { action: 'device_delete', id: id3 } })).code, 403);
   // replacing one computer's bookmark keeps its name and cuts the old token of that computer only
   r = await call(po, { method: 'POST', body: { action: 'token', id: id3 } });
   assert.deepEqual([r.code, r.body.device.name, r.body.device.id], [200, 'SHBN3', id3]);
@@ -726,6 +726,47 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await oldSql`select count(*)::int n from accounts`)[0].n, 5);
 }
 
+
+// --- Push to DOMS for 1015-SHPL and 1007-SHPP: same flow, completely separate records -----------------------------
+{
+  const { default: poPush } = await import('../api/po-push.js');
+  const { default: po } = await import('../api/po.js');
+  const cats = (await call(po, { as: '1015-SHPL' })).body.categories;
+  const bev = cats.find((c) => c.name === 'BEVERAGES');
+  const rice = (as) => call(dashboard, { as }).then((x) => x.body.categories.find((c) => c.name === 'BEVERAGES'));
+  const tokens = {};
+  for (const [acct, name, outlet] of [['1015-SHPL', 'SHPL1', 'SEGSHPL'], ['1007-SHPP', 'SHPP1', 'SEGSHPP']]) {
+    let r = await call(po, { method: 'POST', as: acct, body: { action: 'token' } });
+    assert.deepEqual([r.code, r.body.device.name], [200, name]);
+    tokens[acct] = r.body.token;
+    r = await call(po, { as: acct, query: { view: 'pending' } });
+    assert.deepEqual([r.code, r.body.rows.length, r.body.outlet], [200, 0, outlet]);   // none of 1008-SHBN's POs leak in
+    assert.equal((await call(po, { as: acct, query: { view: 'submitted' } })).body.outlet, outlet);
+  }
+  // the same PO number may exist in two outlets, each in its own records
+  const PO2 = (no) => ({ po_no: no, supplier: 'SUPPLIER X', date_received: '2026-11-10', date_verified: '2026-11-23T04:48:22.000', amount: '1,000.00' });
+  const push = (acct, no) => call(poPush, { method: 'POST', as: null, body: JSON.stringify({ k: tokens[acct], po: PO2(no), poCategoryId: bev.id, brand: 'B' }) });
+  const b0 = { SHPL: (await rice('1015-SHPL')).received, SHPP: (await rice('1007-SHPP')).received, SHBN: (await rice('1008-SHBN')).received };
+  assert.equal((await push('1015-SHPL', 'HQ777')).code, 201);
+  assert.equal((await push('1007-SHPP', 'HQ777')).code, 201);
+  assert.equal((await push('1015-SHPL', 'HQ777')).code, 409);                          // duplicate within the same outlet
+  assert.equal((await call(po, { as: '1015-SHPL', query: { view: 'pending' } })).body.rows.length, 1);
+  assert.equal((await call(po, { as: '1007-SHPP', query: { view: 'pending' } })).body.rows.length, 1);
+  assert.ok(!(await call(po, { as: '1008-SHBN', query: { view: 'pending' } })).body.rows.some((x) => x.poNo === 'HQ777'));
+  assert.equal((await rice('1015-SHPL')).received, b0.SHPL);                           // pending: budget untouched
+  // saving a report adds only to that outlet's budget
+  const pend = (await call(po, { as: '1015-SHPL', query: { view: 'pending' } })).body.rows;
+  const sv = await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'submit', report: pend[0].report, ids: pend.map((x) => x.id) } });
+  assert.equal(sv.code, 200);
+  assert.equal((await rice('1015-SHPL')).received, b0.SHPL + 1000);
+  assert.equal((await rice('1007-SHPP')).received, b0.SHPP);
+  assert.equal((await rice('1008-SHBN')).received, b0.SHBN);
+  // one outlet cannot touch another outlet's PO or report
+  const other = (await call(po, { as: '1007-SHPP', query: { view: 'pending' } })).body.rows[0];
+  assert.notEqual((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'discard', id: other.id } })).code, 200);
+  assert.notEqual((await call(po, { method: 'POST', as: '1015-SHPL', body: { action: 'report_delete', reportId: sv.body.reportId + 999 } })).code, 200);
+  assert.equal((await call(po, { as: '1007-SHPP', query: { view: 'pending' } })).body.rows.length, 1);
+}
 
 // --- Management account, Accounts tab, Store Assignment ---------------------------------------------------------
 {
@@ -821,7 +862,7 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   assert.equal((await call(auth, { method: 'POST', as: '1008-SHBN', body: { action: 'assign', store: '1015-SHPL' } })).code, 403);
   assert.equal((await call(auth, { method: 'POST', as: MG, body: { action: 'assign', store: 'CENTRAL-ADMIN' } })).code, 400);
   r = await call(auth, { method: 'POST', as: MG, body: { action: 'assign', store: '1015-SHPL' } });
-  assert.deepEqual([r.code, r.body.account.working, r.body.account.po], [200, '1015-SHPL', false]);
+  assert.deepEqual([r.code, r.body.account.working, r.body.account.po], [200, '1015-SHPL', true]);
   const asPL = `doms_session=${r.headers['Set-Cookie'].match(/doms_session=([^;]+)/)[1]}`;
   r = await call(auth, { as: undefined, cookie: asPL, query: {} });
   assert.deepEqual([r.body.account.code, r.body.account.working], [MG, '1015-SHPL']);

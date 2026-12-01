@@ -74,8 +74,8 @@ Stack: **Neon** (Postgres) · **Vercel** (static page + 4 serverless functions) 
   - **Department** and **Category:** tick several to compare. Totals follow the ticks.
 - With **All accounts**, nothing is added together: each category lists the three accounts one under the other (1008-SHBN, 1007-SHPP, 1015-SHPL), each with its own bar, received / limit and status. The top cards show one card per account.
 
-## Push to DOMS (PO Entry, PO Summary Report, Submitted Summary Report) – 1008-SHBN only for now
-Only the 1008-SHBN account (and Management while working in its test store or 1008-SHBN) sees the **PO Entry**, **PO Summary Report**, **Submitted Summary Report** and **DOMS Bookmark** tabs (under Dashboard). Other accounts and Central Admin do not.
+## Push to DOMS (PO Entry, PO Summary Report, Submitted Summary Report) – 1008-SHBN, 1015-SHPL, 1007-SHPP
+The three outlet accounts (and Management while working in the test store or one of those outlets) see the **PO Entry**, **PO Summary Report**, **Submitted Summary Report** and **DOMS Bookmark** tabs (under Dashboard). Central Admin does not. Each outlet has completely separate POs, reports, computers/bookmarks and budgets (the same PO No can exist in two outlets); the printed form header shows SEGSHBN / SEGSHPL / SEGSHPP and computers are named SHBN1, SHPL1, SHPP1… Enabled accounts are listed in `lib/po.js` (`PO_ACCOUNTS`, `OUTLET_NAME`). The "Attn To" names per report are shared by all outlets.
 
 **Set up the bookmark (once per computer)**
 1. **DOMS Bookmark** tab > **Add this computer**. The computer is named SHBN1, the next one SHBN2, and so on. Use **Rename** to give it a better name (e.g. COUNTER PC).
