@@ -1,5 +1,5 @@
 import { getSql, ensureSchema } from '../lib/db.js';
-import { requireAccount } from '../lib/auth.js';
+import { requireAccount } from '../lib/auth.js';  // acct = the store being worked in (Management: its test store or the assigned outlet)
 import { loadSettings, currentCycle, todayKL } from '../lib/cycle.js';
 import { PO_ACCOUNTS, OUTLET_NAME, REPORTS, hashToken, newToken, nextDeviceName } from '../lib/po.js';
 

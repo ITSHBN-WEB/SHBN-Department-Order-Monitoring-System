@@ -246,7 +246,7 @@ assert.equal(r.body.activity.length, 2);
 // --- Accounts: sign-in ----------------------------------------------------------------------
 const { default: auth } = await import('../api/auth.js');
 const seeded = await sql`select code, password_hash from accounts order by code`;
-assert.deepEqual(seeded.map((a) => a.code), ['1007-SHPP', '1008-SHBN', '1015-SHPL', 'CENTRAL-ADMIN']);
+assert.deepEqual(seeded.map((a) => a.code), ['1007-SHPP', '1008-SHBN', '1015-SHPL', 'CENTRAL-ADMIN', 'MANAGEMENT']);
 assert.ok(seeded.every((a) => /^scrypt\$/.test(a.password_hash)));           // hashes only, never plain text
 await sql`update accounts set password_hash = ${hashPassword('pw-bn')} where code = '1008-SHBN'`;
 await sql`update accounts set password_hash = ${hashPassword('pw-pl')} where code = '1015-SHPL'`;
@@ -258,7 +258,7 @@ assert.equal((await login('9999-NONE', 'pw-bn')).code, 401);
 assert.equal((await login('1008-SHBN', '')).code, 401);
 assert.equal((await login('1015-SHPL', 'pw-bn')).code, 401);                  // another account's password
 r = await call(auth, { as: null, query: { accounts: '1' } });                    // sign-in dropdown list (public)
-assert.deepEqual(r.body, { accounts: ['1007-SHPP', '1008-SHBN', '1015-SHPL', 'CENTRAL-ADMIN'] });
+assert.deepEqual(r.body, { accounts: ['1007-SHPP', '1008-SHBN', '1015-SHPL', 'CENTRAL-ADMIN', 'MANAGEMENT'] });
 r = await login(' 1015-shpl ', 'pw-pl');                                       // trimmed + case-insensitive
 assert.equal(r.code, 200);
 assert.equal(r.body.account.code, '1015-SHPL');
@@ -310,7 +310,7 @@ assert.notEqual(replay.code, 201);
 
 // --- Limits are per account (from the three workbook sheets) ------------------------------------------------
 const totals = Object.fromEntries((await sql`select account, sum(limit_value)::float8 t, count(*)::int n from account_limits group by account`).map((x) => [x.account, [x.t, x.n]]));
-assert.deepEqual(totals, { '1008-SHBN': [2217415, 31], '1015-SHPL': [1376243, 31], '1007-SHPP': [1361166, 31] });
+assert.deepEqual(totals, { '1008-SHBN': [2217415, 31], '1015-SHPL': [1376243, 31], '1007-SHPP': [1361166, 31], MANAGEMENT: [2217415, 31] });   // Management's test account copies 1008-SHBN
 for (const code of ['1008-SHBN', '1015-SHPL', '1007-SHPP']) {
   const d = (await call(dashboard, { as: code })).body.categories;
   assert.equal(d.length, 31);
@@ -712,18 +712,136 @@ assert.ok(r.body.activity.every((a) => a.ts > 0));
   await ensureSchema(oldSql, true);
   const rows = await oldSql`select submitted_by, account from entries order by id`;
   assert.deepEqual(rows.map((x) => x.account), ['1008-SHBN', '1008-SHBN']);
-  assert.equal((await oldSql`select count(*)::int n from accounts`)[0].n, 4);
+  assert.equal((await oldSql`select count(*)::int n from accounts`)[0].n, 5);
   assert.equal((await oldSql`select count(*)::int n from settings where key in ('admin_hash', 'hq_hash')`)[0].n, 0);   // retired Admin-tab passwords are removed
   const lim = await oldSql`select account, limit_value::float8 v from account_limits order by account`;           // RICE got one row per account
-  assert.deepEqual(lim.map((x) => x.account), ['1007-SHPP', '1008-SHBN', '1015-SHPL']);
-  assert.deepEqual(lim.map((x) => x.v), ['1007-SHPP', '1008-SHBN', '1015-SHPL'].map((c) => LIMITS.find((l) => l[0] === c && l[2] === 'RICE')[3]));
+  assert.deepEqual(lim.map((x) => x.account), ['1007-SHPP', '1008-SHBN', '1015-SHPL', 'MANAGEMENT']);
+  assert.deepEqual(lim.map((x) => x.v), ['1007-SHPP', '1008-SHBN', '1015-SHPL', '1008-SHBN'].map((c) => LIMITS.find((l) => l[0] === c && l[2] === 'RICE')[3]));
   await oldSql`update account_limits set limit_value = 5 where account = '1008-SHBN'`;                             // a manual change...
   await ensureSchema(oldSql, true);
   assert.equal((await oldSql`select limit_value::float8 v from account_limits where account = '1008-SHBN'`)[0].v, 5);  // ...survives later start-ups
   await assert.rejects(() => old.query(`insert into entries (category_id, value, submitted_by, entry_date, cycle_no) values (1, 1, 'X', '2026-11-10', 1)`)); // account is now required
   await ensureSchema(oldSql, true);               // running it again changes nothing
   assert.equal((await oldSql`select count(*)::int n from entries`)[0].n, 2);
-  assert.equal((await oldSql`select count(*)::int n from accounts`)[0].n, 4);
+  assert.equal((await oldSql`select count(*)::int n from accounts`)[0].n, 5);
+}
+
+
+// --- Management account, Accounts tab, Store Assignment ---------------------------------------------------------
+{
+  const { default: accounts } = await import('../api/accounts.js');
+  const { verifyPassword } = await import('../lib/auth.js');
+  const MG = 'MANAGEMENT';
+  const acc = (body, as = MG) => call(accounts, { method: 'POST', as, body });
+  const mgRow = (await sql`select password_hash, role from accounts where code = ${MG}`)[0];
+  assert.equal(mgRow.role, 'management');
+  assert.ok(verifyPassword('MG1133', mgRow.password_hash));                               // the real seeded password
+  assert.equal((await login('management', 'MG1133')).body.account.manage, true);
+
+  // only Management may manage accounts
+  assert.equal((await acc({ action: 'list' }, '1008-SHBN')).code, 403);
+  assert.equal((await acc({ action: 'list' }, 'CENTRAL-ADMIN')).code, 403);
+  assert.equal((await acc({ action: 'list' }, null)).code, 401);
+
+  // create: Login ID format, access type, default password = short name + 1234
+  assert.equal((await acc({ action: 'create', code: 'BAD', role: 'outlet' })).code, 400);
+  assert.equal((await acc({ action: 'create', code: '1100-SHAB', role: 'boss' })).code, 400);
+  r = await acc({ action: 'create', code: '1100-shab', role: 'outlet' });
+  assert.deepEqual([r.code, r.body.code, r.body.password], [201, '1100-SHAB', 'SHAB1234']);
+  assert.equal((await acc({ action: 'create', code: '1100-SHAB', role: 'outlet' })).code, 409);
+  assert.equal((await login('1100-SHAB', 'SHAB1234')).code, 200);
+  r = await acc({ action: 'create', code: '2000-HQ2', role: 'central' });
+  assert.equal(r.code, 201);
+  r = await login('2000-HQ2', 'HQ21234');
+  assert.deepEqual([r.body.account.role, r.body.account.central, r.body.account.entry], ['central', true, false]);
+
+  // a new outlet account starts with the default category limits and its own records
+  r = await call(dashboard, { as: '1100-SHAB' });
+  assert.equal(r.body.categories.find((c) => c.name === 'RICE').limit, (await sql`select limit_value::float8 v from categories where name = 'RICE'`)[0].v);
+
+  // change own password
+  const pw = (body, as) => call(auth, { method: 'POST', as, body: { action: 'password', ...body } });
+  assert.equal((await pw({ current: 'nope', next: 'Newpass1' }, '1100-SHAB')).code, 400);
+  assert.equal((await pw({ current: 'SHAB1234', next: '123' }, '1100-SHAB')).code, 400);
+  assert.equal((await pw({ current: 'SHAB1234', next: 'Newpass1' }, '1100-SHAB')).code, 200);
+  assert.equal((await login('1100-SHAB', 'SHAB1234')).code, 401);
+  assert.equal((await login('1100-SHAB', 'Newpass1')).code, 200);
+
+  // reset -> back to short name + 1234
+  r = await acc({ action: 'reset', code: '1100-SHAB' });
+  assert.equal(r.body.password, 'SHAB1234');
+  assert.equal((await login('1100-SHAB', 'SHAB1234')).code, 200);
+  assert.equal((await acc({ action: 'reset', code: MG })).code, 400);
+
+  // deactivate: cannot sign in, existing session stops working at once, not in the sign-in list; reactivate restores it
+  assert.equal((await acc({ action: 'active', code: MG, active: false })).code, 400);
+  assert.equal((await acc({ action: 'active', code: '1100-SHAB', active: false })).code, 200);
+  assert.equal((await login('1100-SHAB', 'SHAB1234')).code, 401);
+  assert.equal((await call(dashboard, { as: '1100-SHAB' })).code, 401);
+  assert.ok(!(await call(auth, { as: null, query: { accounts: '1' } })).body.accounts.includes('1100-SHAB'));
+  r = await acc({ action: 'list' });
+  assert.equal(r.body.accounts.find((a) => a.code === '1100-SHAB').active, false);
+  assert.ok(r.body.accounts.find((a) => a.code === '1008-SHBN').lastLogin > 0);
+  assert.equal((await acc({ action: 'active', code: '1100-SHAB', active: true })).code, 200);
+  assert.equal((await login('1100-SHAB', 'SHAB1234')).code, 200);
+
+  // Management works in its own test store by default, using 1008-SHBN's limits; it can record entries there
+  const catRice = await catId('RICE');
+  r = await call(auth, { as: MG });
+  assert.deepEqual([r.body.account.working, r.body.account.po, r.body.account.entry, r.body.account.central], [MG, true, true, true]);
+  const before1008 = (await sql`select count(*)::int n from entries where account = '1008-SHBN'`)[0].n;
+  r = await call(entries, { method: 'POST', as: MG, body: { categoryId: catRice, value: 1234, submittedBy: 'tester' } });
+  assert.equal(r.code, 201);
+  assert.equal((await sql`select count(*)::int n from entries where account = '1008-SHBN'`)[0].n, before1008);
+  assert.equal((await sql`select count(*)::int n from entries where account = ${MG}`)[0].n, 1);
+  r = await call(dashboard, { as: MG });
+  assert.deepEqual([r.body.viewAccount, r.body.categories.find((c) => c.name === 'RICE').received], [MG, 1234]);
+  assert.equal(r.body.categories.find((c) => c.name === 'RICE').limit, LIMITS.find((l) => l[0] === '1008-SHBN' && l[2] === 'RICE')[3]);
+  // the test records never show up in the combined view, for Management or Central Admin
+  r = await call(dashboard, { as: MG, query: { account: 'ALL' } });
+  assert.equal(r.body.viewAccount, 'ALL');
+  assert.ok(r.body.branches.includes('1100-SHAB') && r.body.branches.includes(MG));      // MG is pickable by Management...
+  assert.ok(r.body.categories.find((c) => c.name === 'RICE').accounts.every((a) => a.account !== MG)); // ...but not part of ALL
+  r = await call(dashboard, { as: 'CENTRAL-ADMIN' });
+  assert.ok(!r.body.branches.includes(MG));
+  assert.ok(r.body.categories.find((c) => c.name === 'RICE').accounts.every((a) => a.account !== MG));
+  const mgCycle = (await sql`select cycle_no from entries where account = ${MG}`)[0].cycle_no;
+  r = await adm({ action: 'list', cycle: mgCycle }, 'CENTRAL-ADMIN');
+  assert.ok(r.body.entries.length > 0 && r.body.entries.every((e) => e.account !== MG));
+  r = await adm({ action: 'list', cycle: mgCycle }, MG);
+  assert.ok(r.body.entries.some((e) => e.account === MG));
+  assert.equal((await adm({ action: 'list', cycle: 2 }, '1008-SHBN')).code, 403);
+
+  // Store Assignment: Management only; sets which outlet it works in (cookie), validated against active outlets
+  r = await call(auth, { as: '1008-SHBN', query: { stores: '1' } });
+  assert.equal(r.code, 403);
+  r = await call(auth, { as: MG, query: { stores: '1' } });
+  assert.deepEqual(r.body.stores.slice(0, 2), [MG, '1007-SHPP']);
+  assert.ok(r.body.stores.includes('1100-SHAB') && !r.body.stores.includes('CENTRAL-ADMIN'));
+  assert.equal((await call(auth, { method: 'POST', as: '1008-SHBN', body: { action: 'assign', store: '1015-SHPL' } })).code, 403);
+  assert.equal((await call(auth, { method: 'POST', as: MG, body: { action: 'assign', store: 'CENTRAL-ADMIN' } })).code, 400);
+  r = await call(auth, { method: 'POST', as: MG, body: { action: 'assign', store: '1015-SHPL' } });
+  assert.deepEqual([r.code, r.body.account.working, r.body.account.po], [200, '1015-SHPL', false]);
+  const asPL = `doms_session=${r.headers['Set-Cookie'].match(/doms_session=([^;]+)/)[1]}`;
+  r = await call(auth, { as: undefined, cookie: asPL, query: {} });
+  assert.deepEqual([r.body.account.code, r.body.account.working], [MG, '1015-SHPL']);
+  r = await call(dashboard, { cookie: asPL });
+  assert.equal(r.body.viewAccount, '1015-SHPL');
+  const plBefore = (await sql`select count(*)::int n from entries where account = '1015-SHPL'`)[0].n;
+  r = await call(entries, { method: 'POST', cookie: asPL, body: { categoryId: catRice, value: 50, submittedBy: 'mg' } });
+  assert.equal(r.code, 201);
+  assert.equal((await sql`select count(*)::int n from entries where account = '1015-SHPL'`)[0].n, plBefore + 1);
+  // a forged / outdated working store is ignored (deactivated outlet -> falls back to the test store)
+  await sql`update accounts set active = false where code = '1015-SHPL'`;
+  r = await call(auth, { cookie: asPL });
+  assert.equal(r.body.account.working, MG);
+  await sql`update accounts set active = true where code = '1015-SHPL'`;
+  // back to the test store
+  r = await call(auth, { method: 'POST', as: MG, body: { action: 'assign', store: MG } });
+  assert.equal(r.body.account.working, MG);
+
+  // Central Admin stays view-only
+  assert.equal((await call(entries, { method: 'POST', as: 'CENTRAL-ADMIN', body: { categoryId: catRice, value: 5, submittedBy: 'x' } })).code, 403);
 }
 
 console.log('All DOMS tests passed');

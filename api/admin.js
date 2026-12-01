@@ -1,12 +1,12 @@
 import { getSql, ensureSchema } from '../lib/db.js';
-import { requireAccount, isCentral, CENTRAL } from '../lib/auth.js';
+import { requireAuth, MANAGEMENT } from '../lib/auth.js';
 import { loadSettings, currentCycle, describeCycle, todayKL } from '../lib/cycle.js';
 
 /**
  * Record Adjustments API (edit / delete submitted entries). One endpoint, POST only:
  *   { action: 'meta' | 'list' | 'save' | 'activity', ... }
- * Only the signed-in Central Admin account may use it (checked here on the server, from the signed session):
- * it can edit or delete entries of ALL accounts. Every edit / delete is written to the `adjustments` log.
+ * Only Central Admin and Management may use it (checked here on the server, from the signed session):
+ * they can edit or delete entries of ALL accounts. Management's practice (test) data is hidden from Central Admin. Every edit / delete is written to the `adjustments` log.
  */
 const MAX_ROWS = 500;
 const MAX_CHANGES = 300;
@@ -24,11 +24,12 @@ export default async function handler(req, res) {
   try {
     const sql = getSql();
     await ensureSchema(sql);
-    const acct = await requireAccount(req, res, sql);
-    if (!acct) return;
-
-    if (!isCentral(acct)) return res.status(403).json({ error: 'Only Central Admin can adjust records.', code: 'forbidden' });
+    const auth = await requireAuth(req, res, sql);
+    if (!auth) return;
+    const acct = auth.login;            // who is logged in (recorded in the adjustments log)
+    if (!auth.adjust) return res.status(403).json({ error: 'Only Central Admin or Management can adjust records.', code: 'forbidden' });
     const scope = 'hq', hq = true;
+    const mg = auth.role === 'management'; // only Management sees the practice (test) account's records
 
     switch (body.action) {
       case 'activity': {
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
           select id, (extract(epoch from at) * 1000)::float8 as ts, action, account, cycle_no as cycle,
                  category, department, value::float8 as value, submitted_by as "submittedBy",
                  new_category as "newCategory", new_value::float8 as "newValue", new_submitted_by as "newSubmittedBy"
-          from adjustments order by id desc limit 30`;
+          from adjustments where (${mg}::boolean or account <> ${MANAGEMENT}) order by id desc limit 30`;
         return res.status(200).json({ activity: rows.map((r) => ({ ...r, id: Number(r.id) })) });
       }
 
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
         const only = null;
         const counts = Object.fromEntries(
           (await sql`select cycle_no, count(*)::int as n from entries
-                     where (${only}::text is null or account = ${only}::text) group by cycle_no`).map((r) => [r.cycle_no, r.n]),
+                     where (${only}::text is null or account = ${only}::text) and (${mg}::boolean or account <> ${MANAGEMENT}) group by cycle_no`).map((r) => [r.cycle_no, r.n]),
         );
         const cycles = [];
         if (settings.test || counts[0]) {
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
         }
         const categories = await sql`select id, department, name from categories order by sort_order, id`;
         const defaultCycle = phase === 'upcoming' ? (cycles[0]?.n ?? 1) : current;
-        const accounts = (await sql`select code from accounts where code <> ${CENTRAL} order by code`).map((r) => r.code);
+        const accounts = (await sql`select code from accounts where role = 'outlet' or (${mg}::boolean and role = 'management') order by code`).map((r) => r.code);
         return res.status(200).json({ scope, account: acct, accounts, cycles, categories, defaultCycle });
       }
 
@@ -83,6 +84,7 @@ export default async function handler(req, res) {
             and (${dept}::text is null or c.department = ${dept}::text)
             and (${catId}::int is null or e.category_id = ${catId}::int)
             and (${only}::text is null or e.account = ${only}::text)
+            and (${mg}::boolean or e.account <> ${MANAGEMENT})
           order by e.id desc
           limit ${MAX_ROWS + 1}`;
         // bigint ids arrive as text from Neon; the page compares them strictly, so send real numbers

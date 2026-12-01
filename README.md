@@ -42,12 +42,20 @@ Stack: **Neon** (Postgres) · **Vercel** (static page + 4 serverless functions) 
 - **Each account's data is completely separate**: its own entries, totals, recent activity, tracked against **its own category limits** (see below). All accounts share the same cycle dates.
 - Passwords are stored only as salted hashes (never in plain text, never in this repo). The sign-in lasts 12 hours or until **Log out** (which also forgets the remembered name).
 - Existing entries made before accounts existed are assigned to **1008-SHBN** automatically (once, on the first start after deploying).
-- Change a password: `node scripts/hash-password.js "NewPassword"` prints the hash and the SQL to run in the Neon SQL Editor.
+- Anyone can change their own password with **Change password** in the "Signed in as" box (sidebar).
+- Change a password by hand (emergency): `node scripts/hash-password.js "NewPassword"` prints the hash and the SQL to run in the Neon SQL Editor.
 - Optional: set `SESSION_SECRET` in Vercel to use your own session-signing key (otherwise one is derived from `DATABASE_URL`).
+
+## Management account, Accounts and Store Assignment
+- **MANAGEMENT** (password set at setup; change it with Change password) has every outlet function **and** every Central Admin function: Dashboard with Filters, New Entry, PO tabs, Record Adjustments, plus the **Administration** tabs below that only Management sees (the server refuses everyone else).
+- **Test record account**: Management works in its own practice store, **MANAGEMENT (test)**, by default. It has the same category limits as 1008-SHBN (copied once) and its own entries and PO records, so tests never touch a real outlet. Its records are left out of the "All accounts" view and are invisible to Central Admin; only Management can pick it.
+- **Accounts**: create an account (Login ID such as `1008-SHBN`, ID Access = Outlet / Central Admin / Management). The starting password is the outlet name + `1234` (1008-SHBN -> `SHBN1234`). The list shows every account with status and last sign-in, **Deactivate / Reactivate** (effective immediately, even for someone already signed in; records are kept) and **Reset password** (back to outlet name + 1234). Management cannot deactivate itself.
+- New outlet accounts start with the default category limits (`categories.limit_value`); per-account limits can be set in Neon (`account_limits`).
+- **Store Assignment**: pick a store from the dropdown and press **Apply**. Dashboard, New Entry and (for 1008-SHBN and the test store) the PO tabs then work on that store's **real** records. "Currently working in" shows the choice; the sidebar box says "Working in ...". The choice is kept in the sign-in session.
 
 ## Record Adjustments tab (edit / delete entries)
 
-- Sidebar -> **Record Adjustments**. This tab exists **only for the Central Admin account**: no other account sees it, and the server refuses its requests from anyone else. No extra password is asked.
+- Sidebar -> **Record Adjustments**. This tab exists **only for Central Admin and Management**: no other account sees it, and the server refuses its requests from anyone else. No extra password is asked.
 - Central Admin can edit/delete entries of **all** accounts (Account filter and column; an entry's account itself cannot be changed).
 - Flow: pick the **Period (cycle)** -> filter by **Account** and/or **Department** -> optionally a **Category** -> **Edit** (category, value, submitted by) or **Delete** a row -> press **Save changes**.
 - Edits and deletions are staged first (rows are highlighted, **Undo** is available) and only written when you press Save. All changes are saved together, all-or-nothing.
@@ -67,7 +75,7 @@ Stack: **Neon** (Postgres) · **Vercel** (static page + 4 serverless functions) 
 - With **All accounts**, nothing is added together: each category lists the three accounts one under the other (1008-SHBN, 1007-SHPP, 1015-SHPL), each with its own bar, received / limit and status. The top cards show one card per account.
 
 ## Push to DOMS (PO Entry, PO Summary Report, Submitted Summary Report) – 1008-SHBN only for now
-Only the 1008-SHBN account sees the **PO Entry**, **PO Summary Report**, **Submitted Summary Report** and **DOMS Bookmark** tabs (under Dashboard). Other accounts and Central Admin do not.
+Only the 1008-SHBN account (and Management while working in its test store or 1008-SHBN) sees the **PO Entry**, **PO Summary Report**, **Submitted Summary Report** and **DOMS Bookmark** tabs (under Dashboard). Other accounts and Central Admin do not.
 
 **Set up the bookmark (once per computer)**
 1. **DOMS Bookmark** tab > **Add this computer**. The computer is named SHBN1, the next one SHBN2, and so on. Use **Rename** to give it a better name (e.g. COUNTER PC).
@@ -124,8 +132,9 @@ Re-running `db/setup.sql` is safe (it is not required after updating the code: t
 public/index.html   the whole UI (sidebar, dashboard, New Entry, Recent Activity, Central Admin filters, Record Adjustments)
 api/dashboard.js    GET  – categories, totals, recent activity, cycle info
 api/entries.js      POST – validate + save an entry
-api/auth.js         sign in / sign out / who am I
-api/admin.js        Record Adjustments API (Central Admin only) + adjustments log
+api/auth.js         sign in / sign out / who am I / change password / Store Assignment
+api/admin.js        Record Adjustments API (Central Admin + Management) + adjustments log
+api/accounts.js     Accounts tab API: create / deactivate / reactivate / reset password (Management only)
 lib/                Neon connection + cycle maths
 db/setup.sql        tables + seed (categories, accounts, per-account limits) from Department_Value.xlsx
 dev/                local server and tests (not deployed)

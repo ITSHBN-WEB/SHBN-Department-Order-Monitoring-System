@@ -25,8 +25,17 @@ insert into accounts (code, password_hash) values
   ('1008-SHBN', 'scrypt$ia2gX+KUSB3nW1jC8aef+w==$PKGBjpoL3ejiiArnmeyw9QEWyRPpZpHe6dOlV2ORhFU='),
   ('1015-SHPL', 'scrypt$vXeP8idFovCslQTG6+nFig==$XSjpgYxxyfSYxkKSmLBKYqfugwmFRuNbBvGNvk/a5vY='),
   ('1007-SHPP', 'scrypt$m7zUpXYQbgzUqS7/tVwqUQ==$VsCbLcRb3fpqqzQXRNRv8kJtZOEIlpgQlqrx8xdStH8='),
-  ('CENTRAL-ADMIN', 'scrypt$HJrQet05RU1m/AT9vBImxA==$ICxSzxIQ2nLRNesdvTxfnkvgRemXMqbSRz5lCsGgCeg=')
+  ('CENTRAL-ADMIN', 'scrypt$HJrQet05RU1m/AT9vBImxA==$ICxSzxIQ2nLRNesdvTxfnkvgRemXMqbSRz5lCsGgCeg='),
+  ('MANAGEMENT', 'scrypt$wKCk47i/7eEdsUVHZwo5yA==$9oOKm0QDUmG7lBf4/aZFJCjxqb+oWybQTGXTF36ag/w=')
 on conflict (code) do nothing;
+
+-- Account kinds: outlet / central / management; on-off switch; last sign-in.
+alter table accounts add column if not exists role text not null default 'outlet';
+alter table accounts add column if not exists active boolean not null default true;
+alter table accounts add column if not exists last_login timestamptz;
+alter table accounts add column if not exists created_at timestamptz not null default now();
+update accounts set role = 'central' where code = 'CENTRAL-ADMIN';
+update accounts set role = 'management' where code = 'MANAGEMENT';
 
 create table if not exists entries (
   id           bigserial primary key,
@@ -220,6 +229,11 @@ from (values
 ) as v(account, department, name, limit_value)
 join categories c on c.department = v.department and c.name = v.name
 on conflict (account, category_id) do update set limit_value = excluded.limit_value;
+
+-- Management's practice (test) account uses the same limits as 1008-SHBN (copied once).
+insert into account_limits (account, category_id, limit_value)
+select 'MANAGEMENT', category_id, limit_value from account_limits where account = '1008-SHBN'
+on conflict (account, category_id) do nothing;
 
 insert into settings (key, value) values ('limits_v2', '1') on conflict (key) do nothing;   -- see lib/db.js
 

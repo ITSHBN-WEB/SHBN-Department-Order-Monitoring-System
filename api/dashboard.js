@@ -1,5 +1,5 @@
 import { getSql, ensureSchema } from '../lib/db.js';
-import { requireAccount, isCentral, CENTRAL } from '../lib/auth.js';
+import { requireAuth, MANAGEMENT } from '../lib/auth.js';
 import { loadSettings, currentCycle, describeCycle, todayKL } from '../lib/cycle.js';
 
 export default async function handler(req, res) {
@@ -9,15 +9,20 @@ export default async function handler(req, res) {
   try {
     const sql = getSql();
     await ensureSchema(sql);
-    const acct = await requireAccount(req, res, sql);
-    if (!acct) return;
-    // Branch accounts see only their own data. Central Admin sees all branch accounts combined, or one chosen account.
-    const central = isCentral(acct);
+    const auth = await requireAuth(req, res, sql);
+    if (!auth) return;
+    const { acct, role } = auth;
+    // Outlet accounts see only their own data. Central Admin and Management see all outlet accounts combined, or one chosen account.
+    // Management's practice (test) account is never part of the combined view, but Management can pick it on its own.
+    const central = auth.viewAll;
+    const mgmt = role === 'management';
     const order = ['1008-SHBN', '1007-SHPP', '1015-SHPL'];     // show accounts in the same order everywhere
     const rank = (c) => (order.includes(c) ? order.indexOf(c) : 99);
-    const branches = central ? (await sql`select code from accounts where code <> ${CENTRAL}`).map((r) => r.code).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) : [acct];
+    const branches = central ? (await sql`select code from accounts where role = 'outlet'`).map((r) => r.code).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) : [acct];
+    const pickable = mgmt ? [...branches, MANAGEMENT] : branches;
     const wanted = String(req.query?.account ?? '').toUpperCase();
-    const viewAccount = central && branches.includes(wanted) ? wanted : central ? 'ALL' : acct;
+    // Management opens on the store it is working in (Store Assignment); Central Admin opens on ALL.
+    const viewAccount = central ? (pickable.includes(wanted) || wanted === 'ALL' ? wanted : mgmt ? acct : 'ALL') : acct;
     const accts = central && viewAccount !== 'ALL' ? [viewAccount] : branches;
     const settings = await loadSettings(sql);
     const today = todayKL();
@@ -83,9 +88,10 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       account: acct,
+      role,
       central,
       viewAccount,
-      branches: central ? branches : undefined,
+      branches: central ? pickable : undefined,
       today,
       phase,
       started,

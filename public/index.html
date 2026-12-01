@@ -64,7 +64,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .top-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .acctsel { background: var(--surface); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; height: 38px; max-width: 100%; }
 .acctsel:focus-visible { outline: 2px solid var(--accent, #2dd4bf); outline-offset: 1px; }
-.is-central #entry, .is-central #recentSec, .is-central .jump { display: none; }
+.is-central:not(.can-entry) #entry, .is-central:not(.can-entry) #recentSec, .is-central:not(.can-entry) .jump { display: none; }
 #filters { display: none; }
 .is-central #filters { display: block; }
 .fgroup { margin-top: 18px; }
@@ -95,7 +95,7 @@ h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
 .dept-head .arow { grid-column: 1 / -1; padding: 4px 0 4px 16px; }
 .dept-head .arow .bar { grid-column: auto; }
 @media (max-width: 760px) { .kpis.k3 { grid-template-columns: 1fr; } .row.arow { padding-left: 18px; } }
-.is-central .row { cursor: default; }
+.is-central:not(.can-entry) .row { cursor: default; }
 .pill.acc { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .pager { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .pager button { width: 30px; height: 30px; border: 0; background: none; border-radius: 7px; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
@@ -239,6 +239,22 @@ label, .lbl { display: block; font-size: 12px; font-weight: 600; color: var(--mu
 #adjSec { display: none; }
 .app.is-admin #adjSec { display: block; }
 .app:not(.is-central) .nav a[data-view="admin"] { display: none !important; }
+.app:not(.is-mgmt) .nav a[data-view="accounts"], .app:not(.is-mgmt) .nav a[data-view="store"], .app:not(.is-mgmt) .nav .adm-label { display: none !important; }
+.nav .adm-label { margin-top: 10px; }
+.app.is-acc .jump, .app.is-acc #entry, .app.is-acc #filters, .app.is-acc #recentSec { display: none !important; }
+.acct-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.acct .acct-btns .linkbtn { margin-top: 0; }
+.acct .work { color: var(--muted); font-size: 11.5px; }
+.acct .work b { font-size: 11.5px; color: var(--text); }
+.acform { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(160px, 1fr) auto; gap: 12px; align-items: end; }
+.acform label, .stform label, .pwform label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+.acform small.hint { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.stform { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.stform select { min-width: 230px; }
+.pwform { display: grid; gap: 12px; margin-top: 12px; }
+.acmsg { margin-top: 10px; font-size: 13px; }
+.acmsg.err { color: var(--over); }
+@media (max-width: 760px) { .acform { grid-template-columns: 1fr; } }
 .adj { list-style: none; margin: 12px 0 0; padding: 0; }
 .adj li { padding: 11px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
 .adj li:first-child { border-top: 0; }
@@ -523,9 +539,18 @@ select.field { appearance: auto; }
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5l6 2.3v4.4c0 4-2.6 6.7-6 8.3-3.4-1.6-6-4.3-6-8.3V4.8l6-2.3z"/><path d="M7.5 10l1.9 1.9 3.3-3.6"/></svg>
         <span class="t">Record Adjustments</span>
       </a>
+      <div class="nav-label adm-label">Administration</div>
+      <a href="#accounts" data-view="accounts" aria-label="Accounts">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.8"/><path d="M2.5 16.5c.4-2.8 2.4-4.3 5-4.3s4.6 1.5 5 4.3M13.5 4.5a2.6 2.6 0 010 5M14.5 12.4c1.8.3 2.8 1.6 3 3.6"/></svg>
+        <span class="t">Accounts</span>
+      </a>
+      <a href="#store" data-view="store" aria-label="Store Assignment">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l1.2-4.5h11.6L17 8.5M3.5 8.5v8h13v-8M8 16.5v-4h4v4M3 8.5a2.3 2.3 0 004.5 0 2.3 2.3 0 005 0 2.3 2.3 0 004.5 0"/></svg>
+        <span class="t">Store Assignment</span>
+      </a>
     </nav>
     <a class="jump" href="#entry">+ New entry</a>
-    <div class="acct" id="acct"><small>Signed in as</small><b id="acctCode">–</b><button type="button" class="linkbtn" id="logoutBtn">Log out</button></div>
+    <div class="acct" id="acct"><small>Signed in as</small><b id="acctCode">–</b><span class="work" id="acctWork" hidden></span><div class="acct-btns"><button type="button" class="linkbtn" id="pwBtn">Change password</button><button type="button" class="linkbtn" id="logoutBtn">Log out</button></div></div>
     <div class="side-foot" id="sideFoot"><b>Cycle –</b>Loading…</div>
     <img class="badge" src="/krk-badge.png" alt="KRK" width="420" height="141" decoding="async">
   </aside>
@@ -538,6 +563,8 @@ select.field { appearance: auto; }
   <main class="main" id="rptMain" hidden></main>
   <main class="main" id="subMain" hidden></main>
   <main class="main" id="bmMain" hidden></main>
+  <main class="main" id="acMain" hidden></main>
+  <main class="main" id="stMain" hidden></main>
 
   <aside class="panel" aria-label="New entry and recent activity">
     <div class="panel-inner">
@@ -756,7 +783,7 @@ select.field { appearance: auto; }
           ${barHtml(r, l)}
         </div>
         <ul class="rows">${g.items.map((c) => `
-          <li><button type="button" class="row" data-id="${c.id}" ${d.central ? '' : `title="Add an entry for ${esc(c.name)}"`}>
+          <li><button type="button" class="row" data-id="${c.id}" ${state.entry ? `title="Add an entry for ${esc(c.name)}"` : ''}>
             <span class="name">${esc(c.name)}</span>
             ${barHtml(c.received, c.limit)}
             <span class="amt num"><b>${money(c.received)}</b> <span>/ ${money(c.limit)}</span></span>
@@ -803,7 +830,7 @@ select.field { appearance: auto; }
     $('next').onclick = () => load(nextView);
     $('main').querySelectorAll('.row').forEach((b) => b.addEventListener('click', () => {
       const c = state.data.categories.find((x) => x.id === Number(b.dataset.id));
-      if (c && !state.central) { selectCategory(c); $('value').focus(); }
+      if (c && state.entry) { selectCategory(c); $('value').focus(); }
     }));
 
     $('sideFoot').innerHTML = d.currentInfo
@@ -875,7 +902,7 @@ select.field { appearance: auto; }
 
   function renderEntryContext() {
     const d = state.data;
-    if (state.central) return;
+    if (!state.entry) return;
     const btn = $('submit');
     if (!d.started) {
       $('entryHint').textContent = `Opens ${dmy(d.opensOn)}`;
@@ -883,6 +910,7 @@ select.field { appearance: auto; }
       btn.textContent = `Entries open on ${dmy(d.opensOn)}`;
     } else {
       $('entryHint').textContent = d.phase === 'test' ? 'Recording into the Test Cycle (practice data)' : `Recording into ${cycleName(d.currentCycle)}`;
+      if (state.manage) $('entryHint').textContent += ` · ${storeLabel(state.auth.working)}`;
       btn.disabled = false;
       updatePreview();
     }
@@ -1186,7 +1214,7 @@ select.field { appearance: auto; }
     const usable = !!(mine && token);
     const ago = (t) => (t ? when(t) : 'Never');
     bmEl.innerHTML = `
-      <div class="top"><div><h1>DOMS Bookmark</h1><div class="sub">Push to DOMS bookmark for each computer · ${esc(state.auth.code)}</div></div></div>
+      <div class="top"><div><h1>DOMS Bookmark</h1><div class="sub">Push to DOMS bookmark for each computer · ${esc(state.auth.working || state.auth.code)}</div></div></div>
       <section class="card pocard" aria-label="Push to DOMS bookmark">
         <h2>Push to DOMS bookmark</h2>
         ${usable ? `<p>This computer is <b>${esc(mine.name)}</b>. Drag this button to your browser's bookmarks bar (do not click it here):</p>
@@ -1451,22 +1479,23 @@ select.field { appearance: auto; }
     }
   });
   window.addEventListener('afterprint', () => { const st = document.getElementById('pgnum'); if (st) st.remove(); });
-  const VIEW_EL = { dashboard: 'main', admin: 'adminMain', po: 'poMain', poreport: 'rptMain', posubmitted: 'subMain', bookmark: 'bmMain' };
+  const VIEW_EL = { dashboard: 'main', admin: 'adminMain', po: 'poMain', poreport: 'rptMain', posubmitted: 'subMain', bookmark: 'bmMain', accounts: 'acMain', store: 'stMain' };
   function showOnly(v) {
     view = v;
     app.classList.toggle('is-admin', v === 'admin');
-    app.classList.toggle('is-wide', v === 'po' || v === 'poreport' || v === 'posubmitted' || v === 'bookmark');
+    app.classList.toggle('is-acc', v === 'accounts' || v === 'store');
+    app.classList.toggle('is-wide', v === 'po' || v === 'poreport' || v === 'posubmitted' || v === 'bookmark' || v === 'accounts' || v === 'store');
     for (const [k, id] of Object.entries(VIEW_EL)) $(id).hidden = k !== v;
     document.querySelectorAll('.nav a').forEach((a) => (a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   }
-  const hashView = () => ({ '#adjustments': 'admin', '#po': 'po', '#poreport': 'poreport', '#posubmitted': 'posubmitted', '#bookmark': 'bookmark' }[location.hash] || 'dashboard');
-  const allowed = (v) => (v === 'admin' ? state.central : v === 'po' || v === 'poreport' || v === 'posubmitted' || v === 'bookmark' ? !!state.po : true);
+  const hashView = () => ({ '#adjustments': 'admin', '#po': 'po', '#poreport': 'poreport', '#posubmitted': 'posubmitted', '#bookmark': 'bookmark', '#accounts': 'accounts', '#store': 'store' }[location.hash] || 'dashboard');
+  const allowed = (v) => (v === 'accounts' || v === 'store' ? !!state.manage : v === 'admin' ? state.central : v === 'po' || v === 'poreport' || v === 'posubmitted' || v === 'bookmark' ? !!state.po : true);
   function setView(v) {
     if (view === 'admin' && v !== 'admin' && !discardOk()) return;
     if (!allowed(v)) v = 'dashboard';
     showOnly(v);
     try { history.replaceState(null, '', '#' + (v === 'admin' ? 'adjustments' : v)); } catch { /* ignore */ }
-    if (v === 'admin') adminEnter(); else if (v === 'po') poEnter(); else if (v === 'poreport') rptEnter(); else if (v === 'posubmitted') subEnter(); else if (v === 'bookmark') bmEnter(); else if (state.data) load(state.view);
+    if (v === 'admin') adminEnter(); else if (v === 'po') poEnter(); else if (v === 'poreport') rptEnter(); else if (v === 'posubmitted') subEnter(); else if (v === 'bookmark') bmEnter(); else if (v === 'accounts') acEnter(); else if (v === 'store') stEnter(); else load(state.view);
   }
   document.querySelectorAll('.nav a, .brand-link').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); setView(a.dataset.view); }));
 
@@ -1697,6 +1726,147 @@ select.field { appearance: auto; }
   setInterval(() => { if (view === 'admin' && state.auth && !A.saving) loadActivity(); }, 30000);     // keep the activity box fresh
   window.addEventListener('hashchange', () => { if (state.auth) setView(hashView()); });
 
+  /* ======================= Management: Accounts, Store Assignment, Change password ======================= */
+  const ROLE_NAME = { outlet: 'Outlet', central: 'Central Admin', management: 'Management' };
+  const storeLabel = (c) => (c === 'MANAGEMENT' ? 'MANAGEMENT (test)' : c);
+  function showWorking() {
+    const el = $('acctWork');
+    el.hidden = !state.manage;
+    if (state.manage) el.innerHTML = `Working in <b>${esc(storeLabel(state.auth.working))}</b>`;
+  }
+  const mgPost = async (url, body) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { showLogin('Your session has expired. Please sign in again.'); throw Object.assign(new Error('session'), { auth: true }); }
+    if (!r.ok) throw new Error(j.error || 'Request failed');
+    return j;
+  };
+
+  // ---- Accounts
+  const acEl = $('acMain');
+  const AC = { list: null, msg: '', err: false };
+  async function acEnter() {
+    if (!AC.list) acEl.innerHTML = '<div class="skeleton">Loading…</div>';
+    try { AC.list = (await mgPost('/api/accounts', { action: 'list' })).accounts; } catch (err) { if (err.auth) return; AC.msg = err.message; AC.err = true; }
+    acRender();
+  }
+  function acRender() {
+    if (!AC.list) { acEl.innerHTML = `<div class="banner">${icons.warn}<div>${esc(AC.msg)}</div></div>`; return; }
+    const rows = AC.list.map((a) => `<tr>
+      <td><b>${esc(a.code)}</b></td><td>${esc(ROLE_NAME[a.role] || a.role)}</td>
+      <td>${a.active ? '<span class="pill done">ACTIVE</span>' : '<span class="pill idle">DEACTIVATED</span>'}</td>
+      <td>${a.lastLogin ? when(a.lastLogin) : 'Never'}</td>
+      <td class="num" style="white-space:nowrap">${a.role === 'management' ? '<span class="sub">Protected account</span>' : `
+        <button type="button" class="mini" data-reset="${esc(a.code)}">Reset password</button>
+        ${a.active ? `<button type="button" class="mini danger" data-off="${esc(a.code)}">Deactivate</button>` : `<button type="button" class="mini" data-on="${esc(a.code)}">Reactivate</button>`}`}</td></tr>`).join('');
+    acEl.innerHTML = `
+      <div class="top"><div><h1>Accounts</h1><div class="sub">Create DOMS accounts and manage who can sign in</div></div></div>
+      <section class="card pocard" aria-label="Create account">
+        <h2>Create account</h2>
+        <form class="acform" id="acForm" autocomplete="off">
+          <label>Login ID<input class="field caps" id="acCode" maxlength="21" placeholder="e.g. 1008-SHBN" required></label>
+          <label>ID Access<select class="field" id="acRole"><option value="outlet">Outlet</option><option value="central">Central Admin</option><option value="management">Management</option></select></label>
+          <button type="submit" class="sbtn primary" id="acMake">Create account</button>
+          <small class="hint">The starting password is the outlet name + 1234 (1008-SHBN → SHBN1234). The user can change it with Change password.</small>
+        </form>
+        <div class="acmsg${AC.err ? ' err' : ''}" id="acMsg" role="status">${esc(AC.msg)}</div>
+      </section>
+      <section class="card pocard" aria-label="All accounts">
+        <h2>All accounts · ${AC.list.length}</h2>
+        <div class="poscroll"><table class="potable"><thead><tr><th>Login ID</th><th>ID Access</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p>Deactivating stops sign-in straight away, even for someone already signed in. Records are kept. Reset password sets it back to the outlet name + 1234.</p>
+      </section>`;
+    const say = (m, err) => { AC.msg = m; AC.err = !!err; const el = $('acMsg'); if (el) { el.textContent = m; el.classList.toggle('err', !!err); } };
+    $('acForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const code = $('acCode').value.trim().toUpperCase();
+      $('acMake').disabled = true;
+      try {
+        const j = await mgPost('/api/accounts', { action: 'create', code, role: $('acRole').value });
+        AC.msg = `Created ${j.code} (${ROLE_NAME[j.role]}). Starting password: ${j.password}`; AC.err = false;
+        AC.list = (await mgPost('/api/accounts', { action: 'list' })).accounts;
+        acRender();
+        const sel = $('lgUser'); while (sel.options.length > 1) sel.remove(1);      // sign-in list is refilled next time
+      } catch (err) { if (!err.auth) { say(err.message, true); $('acMake').disabled = false; } }
+    };
+    acEl.querySelectorAll('[data-off],[data-on],[data-reset]').forEach((b) => (b.onclick = async () => {
+      const code = b.dataset.off || b.dataset.on || b.dataset.reset;
+      if (b.dataset.off && !confirm(`Deactivate ${code}? It will not be able to sign in until you reactivate it.`)) return;
+      if (b.dataset.reset && !confirm(`Reset the password of ${code} to the outlet name + 1234?`)) return;
+      b.disabled = true;
+      try {
+        if (b.dataset.reset) { const j = await mgPost('/api/accounts', { action: 'reset', code }); AC.msg = `Password of ${code} reset to ${j.password}`; }
+        else { await mgPost('/api/accounts', { action: 'active', code, active: !!b.dataset.on }); AC.msg = `${code} ${b.dataset.on ? 'reactivated' : 'deactivated'}.`; }
+        AC.err = false;
+        AC.list = (await mgPost('/api/accounts', { action: 'list' })).accounts;
+        const sel = $('lgUser'); while (sel.options.length > 1) sel.remove(1);
+        acRender();
+      } catch (err) { if (!err.auth) { say(err.message, true); b.disabled = false; } }
+    }));
+  }
+
+  // ---- Store Assignment
+  const stEl = $('stMain');
+  const ST = { stores: null, err: '' };
+  async function stEnter() {
+    stEl.innerHTML = '<div class="skeleton">Loading…</div>';
+    try { ST.stores = (await (await fetch('/api/auth?stores=1', { cache: 'no-store' })).json()).stores; ST.err = ''; } catch { ST.err = 'Could not load the store list.'; }
+    stRender();
+  }
+  function stRender() {
+    if (!ST.stores) { stEl.innerHTML = `<div class="banner">${icons.warn}<div>${esc(ST.err)}</div></div>`; return; }
+    stEl.innerHTML = `
+      <div class="top"><div><h1>Store Assignment</h1><div class="sub">Choose which store you are working in</div></div></div>
+      <section class="card pocard" aria-label="Store Assignment">
+        <p>Choose which store you are working in. <b>MANAGEMENT (test)</b> is your practice outlet: it uses the same limits as 1008-SHBN and never mixes with real outlet records. Choosing any other store lets you view and record in that outlet's real records.</p>
+        <div class="stform"><label>Store<select class="field" id="stSel">${ST.stores.map((c) => `<option value="${esc(c)}" ${c === state.auth.working ? 'selected' : ''}>${esc(storeLabel(c))}</option>`).join('')}</select></label>
+          <button type="button" class="sbtn primary" id="stApply">Apply</button></div>
+        <div class="acmsg" id="stCur">Currently working in: <b>${esc(storeLabel(state.auth.working))}</b></div>
+      </section>`;
+    $('stApply').onclick = async () => {
+      const store = $('stSel').value;
+      $('stApply').disabled = true;
+      try {
+        const j = await mgPost('/api/auth', { action: 'assign', store });
+        state.auth = j.account; state.acct = j.account.working; state.po = !!j.account.po;
+        app.classList.toggle('has-po', state.po);
+        poReset(); lockAdmin(); state.data = null; state.view = null; state.selected = null; $('clearBtn').click();
+        showWorking(); stRender();
+        toast(`Now working in ${storeLabel(store)}`);
+      } catch (err) { if (!err.auth) { toast(err.message, true); $('stApply').disabled = false; } }
+    };
+  }
+
+  // ---- Change password
+  $('pwBtn').addEventListener('click', () => {
+    const old = $('pwModal'); if (old) old.remove();
+    const m = document.createElement('div');
+    m.id = 'pwModal'; m.className = 'modal-back';
+    m.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true" aria-label="Change password" style="width:min(420px,100%)">
+      <h2>Change password</h2><p class="sub2">Signed in as ${esc(state.auth.code)}</p>
+      <form class="pwform" id="pwForm" autocomplete="off">
+        <label>Current password<input class="field" type="password" id="pwCur" autocomplete="current-password" required></label>
+        <label>New password (at least 6 characters)<input class="field" type="password" id="pwNew" autocomplete="new-password" minlength="6" required></label>
+        <label>Confirm new password<input class="field" type="password" id="pwNew2" autocomplete="new-password" required></label>
+        <div class="acmsg err" id="pwMsg" role="alert"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="sbtn" id="pwCancel">Cancel</button><button type="submit" class="sbtn primary" id="pwSave">Save password</button></div>
+      </form></div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    $('pwCancel').onclick = close;
+    m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+    m.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    $('pwCur').focus();
+    $('pwForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = $('pwMsg'); msg.textContent = '';
+      if ($('pwNew').value !== $('pwNew2').value) { msg.textContent = 'The new passwords do not match.'; return; }
+      $('pwSave').disabled = true;
+      try { await mgPost('/api/auth', { action: 'password', current: $('pwCur').value, next: $('pwNew').value }); close(); toast('Password changed.'); }
+      catch (err) { if (!err.auth) { msg.textContent = err.message; $('pwSave').disabled = false; } }
+    };
+  });
+
   /* ======================= sign-in ======================= */
   const loginWrap = $('loginWrap');
   const authPost = (payload) => fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1710,12 +1880,16 @@ select.field { appearance: auto; }
   }
   function showApp(account) {
     state.auth = account;
-    state.central = !!account.central; state.acct = 'ALL';
+    state.central = !!account.central; state.entry = account.entry !== false; state.manage = !!account.manage;
+    state.acct = state.manage ? account.working : 'ALL';
     state.fDept.clear(); state.fCat.clear(); state.fSig = ''; $('fBody').innerHTML = '';
     app.classList.toggle('is-central', state.central);
+    app.classList.toggle('can-entry', state.entry);
+    app.classList.toggle('is-mgmt', state.manage);
     $('actHint').textContent = state.central ? 'Latest 15 entries across all accounts' : 'Latest 15 entries across all categories';
     loginWrap.hidden = true; app.hidden = false;
     $('acctCode').textContent = account.code;
+    showWorking();
     $('by').value = (store.get('doms.by') || '').toUpperCase();
     // always start on the Dashboard, then honour #adjustments / #po / #poreport when this account may use them
     state.po = !!account.po; app.classList.toggle('has-po', state.po); poReset();
@@ -1730,6 +1904,8 @@ select.field { appearance: auto; }
     try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }   // next sign-in starts on the Dashboard
     $('clearBtn').click();      // empty the New Entry form
     lockAdmin();                // forget any open adjustment data
+    AC.list = null; ST.stores = null; acEl.innerHTML = ''; stEl.innerHTML = '';
+    const pm = $('pwModal'); if (pm) pm.remove();
     poReset();
     showLogin('');
     $('lgUser').value = '';
